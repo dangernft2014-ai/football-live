@@ -1,0 +1,239 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Football Live — футбольные матчи</title>
+<meta name="description" content="Расписание футбольных матчей и ссылки на официальные трансляции.">
+<style>
+:root {
+  --bg:#0b100e; --panel:#151e19; --green:#65f0a0;
+  --text:#f4f7f5; --muted:#a3b2a8; --line:#29372e;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,sans-serif;
+}
+header {
+  padding:24px 18px; border-bottom:1px solid var(--line);
+  background:#101713;
+}
+nav, .brand, .match-top, .teams {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:12px;
+}
+.brand { justify-content:flex-start; font-weight:900; font-size:21px; }
+.ball { color:var(--green); font-size:28px; }
+nav { max-width:900px; margin:auto; }
+nav a { color:var(--muted); text-decoration:none; font-size:14px; }
+main { max-width:900px; margin:auto; padding:24px 16px 50px; }
+.hero {
+  padding:30px 20px; border:1px solid var(--line);
+  border-radius:20px; background:linear-gradient(140deg,#1c3024,#101713);
+}
+.tag { color:var(--green); font-size:12px; font-weight:800; letter-spacing:2px; }
+h1 { font-size:clamp(30px,7vw,48px); line-height:1.08; margin:12px 0; }
+p { color:var(--muted); line-height:1.6; }
+h2 { font-size:22px; margin-top:30px; }
+.filters { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0; }
+button, input, select {
+  font:inherit; border-radius:10px; padding:11px 13px;
+}
+button { cursor:pointer; border:1px solid var(--line); background:#202d24; color:white; }
+button.active, .primary { background:var(--green); color:#07130b; border-color:var(--green); font-weight:800; }
+.match {
+  padding:17px; margin:12px 0; background:var(--panel);
+  border:1px solid var(--line); border-radius:16px;
+}
+.match-top { color:var(--muted); font-size:12px; }
+.teams { margin:22px 0; text-align:center; }
+.team { flex:1; font-weight:750; }
+.vs { color:var(--green); font-size:13px; }
+.time { font-size:14px; color:var(--muted); }
+.watch { display:block; text-align:center; text-decoration:none; padding:12px;
+  border-radius:10px; background:var(--green); color:#07130b; font-weight:800; }
+.watch.disabled { background:#29372e; color:var(--muted); }
+form {
+  display:grid; gap:12px; padding:18px; border-radius:16px;
+  background:var(--panel); border:1px solid var(--line);
+}
+input, select { width:100%; background:#0b100e; color:white; border:1px solid var(--line); }
+label { font-size:13px; color:var(--muted); }
+label input, label select { margin-top:6px; }
+.note { font-size:12px; }
+footer { border-top:1px solid var(--line); padding:22px; text-align:center; color:var(--muted); }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <nav>
+    <div class="brand"><span class="ball">⚽</span> FOOTBALL LIVE</div>
+    <a href="#matches">Матчи</a>
+    <a href="#add">Добавить матч</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="tag">ТВОЙ ФУТБОЛЬНЫЙ ЦЕНТР</div>
+    <h1>Футбол.<br>Всё начинается здесь.</h1>
+    <p>Расписание встреч, время начала и ссылки на официальные эфиры — в одном месте.</p>
+    <a class="watch" href="#matches">Открыть расписание ↓</a>
+  </section>
+
+  <section id="matches">
+    <h2>📅 Расписание матчей</h2>
+    <p>Выбери дату или найди нужную команду.</p>
+    <div class="filters">
+      <button class="active" data-filter="all">Все</button>
+      <button data-filter="today">Сегодня</button>
+      <button data-filter="future">Предстоящие</button>
+    </div>
+    <input id="search" placeholder="🔎 Поиск команды или турнира">
+    <div id="list"></div>
+  </section>
+
+  <section id="add">
+    <h2>＋ Добавить матч</h2>
+    <p>Заполни данные и добавь ссылку на официальный эфир.</p>
+    <form id="matchForm">
+      <label>Турнир
+        <input name="league" placeholder="Например, Лига чемпионов" required>
+      </label>
+      <label>Первая команда
+        <input name="home" placeholder="Название команды" required>
+      </label>
+      <label>Вторая команда
+        <input name="away" placeholder="Название команды" required>
+      </label>
+      <label>Дата и время начала
+        <input name="date" type="datetime-local" required>
+      </label>
+      <label>Ссылка на официальный эфир (необязательно)
+        <input name="url" type="url" placeholder="https://...">
+      </label>
+      <button class="primary" type="submit">Добавить матч</button>
+      <p class="note">Добавленные матчи сохраняются в этом браузере. Они не появятся автоматически у других посетителей.</p>
+    </form>
+  </section>
+</main>
+
+<footer>FOOTBALL LIVE · Футбол объединяет</footer>
+
+<script>
+const KEY = "football-live-matches-v1";
+let matches = [];
+try { matches = JSON.parse(localStorage.getItem(KEY) || "[]"); }
+catch { matches = []; }
+
+let filter = "all";
+const list = document.querySelector("#list");
+const search = document.querySelector("#search");
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(matches));
+}
+
+function render() {
+  list.replaceChildren();
+  const q = search.value.toLowerCase();
+  const now = new Date();
+  const shown = matches.filter(m => {
+    const text = `${m.league} ${m.home} ${m.away}`.toLowerCase();
+    const d = new Date(m.date);
+    const sameDay = d.toDateString() === now.toDateString();
+    const okFilter = filter === "all" ||
+      (filter === "today" && sameDay) ||
+      (filter === "future" && d >= now);
+    return text.includes(q) && okFilter;
+  }).sort((a,b) => new Date(a.date)-new Date(b.date));
+
+  if (!shown.length) {
+    const p = document.createElement("p");
+    p.textContent = "Матчей пока нет. Добавь первую встречу ниже.";
+    list.append(p);
+    return;
+  }
+
+  shown.forEach(m => {
+    const card = document.createElement("article");
+    card.className = "match";
+    const top = document.createElement("div");
+    top.className = "match-top";
+    const league = document.createElement("span");
+    league.textContent = m.league;
+    const time = document.createElement("span");
+    time.textContent = new Date(m.date).toLocaleString("ru-RU", {
+      day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"
+    });
+    top.append(league, time);
+
+    const teams = document.createElement("div");
+    teams.className = "teams";
+    const home = document.createElement("div");
+    home.className = "team";
+    home.textContent = m.home;
+    const vs = document.createElement("span");
+    vs.className = "vs";
+    vs.textContent = "VS";
+    const away = document.createElement("div");
+    away.className = "team";
+    away.textContent = m.away;
+    teams.append(home, vs, away);
+    card.append(top, teams);
+
+    if (m.url) {
+      const a = document.createElement("a");
+      a.className = "watch";
+      a.href = m.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "Открыть официальный эфир ↗";
+      card.append(a);
+    } else {
+      const noLink = document.createElement("div");
+      noLink.className = "watch disabled";
+      noLink.textContent = "Ссылка на эфир не добавлена";
+      card.append(noLink);
+    }
+    list.append(card);
+  });
+}
+
+document.querySelectorAll("[data-filter]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    filter = btn.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(b =>
+      b.classList.toggle("active", b === btn));
+    render();
+  });
+});
+search.addEventListener("input", render);
+
+document.querySelector("#matchForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const url = String(f.get("url") || "").trim();
+  if (url && new URL(url).protocol !== "https:") {
+    alert("Для ссылки на эфир используй HTTPS.");
+    return;
+  }
+  matches.push({
+    league:String(f.get("league")).trim(),
+    home:String(f.get("home")).trim(),
+    away:String(f.get("away")).trim(),
+    date:f.get("date"),
+    url
+  });
+  save();
+  e.target.reset();
+  render();
+  document.querySelector("#matches").scrollIntoView({behavior:"smooth"});
+});
+render();
+</script>
+</body>
+</html>
